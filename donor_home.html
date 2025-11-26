@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Donor Dashboard — {{ session.username }}</h2>
+<p><a href="{{ url_for('donor.add_food') }}">Add Food</a> | <a href="{{ url_for('donor.donor_list') }}">My Food</a> | <a href="{{ url_for('auth.logout') }}">Logout</a></p>
+{% endblock %}

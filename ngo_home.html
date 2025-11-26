@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>NGO Dashboard — {{ session.username }}</h2>
+<p><a href="{{ url_for('auth.logout') }}">Logout</a></p>
+
+<div id="map" style="height:600px;border-radius:8px"></div>
+
+<div style="margin-top:10px;">
+  <strong>Selected Food Logs</strong>
+  <div id="selected-details">Click a marker to view logs & track.</div>
+  <div id="log-list" style="max-height:200px;overflow:auto;border:1px solid #ddd;padding:8px;background:#fff"></div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+function iconForStatus(status){
+  const color = status==='available' ? 'green' :
+                status==='picked_up' ? 'orange' :
+                status==='in_transit' ? 'blue' :
+                status==='delivered' ? 'gray' : 'red';
+  return L.divIcon({html:`<div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;"></div>`, className:'', iconSize:[18,18]});
+}
+
+const map = L.map('map').setView([20.5937,78.9629],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+
+let markers = {};
+let trackLayer = null;
+let selectedId = null;
+
+function loadFoods(){
+  fetch('/ngo/api/available_foods')
+    .then(r=>r.json())
+    .then(foods=>{
+      // clear markers
+      Object.values(markers).forEach(m=>map.removeLayer(m));
+      markers = {};
+      foods.forEach(f=>{
+        const lat = parseFloat(f.latitude), lon = parseFloat(f.longitude);
+        if (isNaN(lat) || isNaN(lon)) return;
+        const marker = L.marker([lat,lon],{icon:iconForStatus(f.status)}).addTo(map);
+        markers[f.id] = marker;
+        const popup = `
+          <div><strong>${f.item}</strong><br/>Qty: ${f.quantity}<br/>Status: ${f.status}<br/>Safety: ${f.safety_check || 'N/A'}<br/>Address: ${f.address || 'N/A'}<br/>
+          <button onclick="selectFood(${f.id})">View logs & track</button>
+          <button onclick="performAction(${f.id}, 'picked_up')">Mark Picked Up</button>
+          <button onclick="performAction(${f.id}, 'in_transit')">Mark In Transit</button>
+          <button onclick="performAction(${f.id}, 'delivered')">Mark Delivered</button>
+          <button onclick="performAction(${f.id}, 'safety_ok')">Safety OK</button>
+          <button onclick="performAction(${f.id}, 'safety_not_ok')">Safety Not OK</button>
+          </div>`;
+        marker.bindPopup(popup);
+      });
+    }).catch(err=>console.error(err));
+}
+
+window.selectFood = function(id){
+  selectedId = id;
+  if (markers[id]) { map.setView(markers[id].getLatLng(),14); markers[id].openPopup(); }
+  fetch(`/ngo/api/logs/${id}`).then(r=>r.json()).then(logs=>{
+    document.getElementById('log-list').innerHTML = '';
+    const coords = [];
+    logs.forEach(l=>{
+      const el = document.createElement('div');
+      el.innerHTML = `<strong>${l.status}</strong> - ${new Date(l.timestamp).toLocaleString()} ${l.note?('- '+l.note):''}`;
+      document.getElementById('log-list').appendChild(el);
+      if (l.latitude && l.longitude) coords.push([l.latitude, l.longitude]);
+    });
+    if (trackLayer) map.removeLayer(trackLayer);
+    if (coords.length>0){
+      trackLayer = L.polyline(coords,{weight:5}).addTo(map);
+      map.fitBounds(trackLayer.getBounds(),{padding:[50,50]});
+    } else { trackLayer = null; }
+  });
+};
+
+window.performAction = function(food_id, action){
+  if (!confirm(`Confirm ${action} for ${food_id}?`)) return;
+  const doPost = (lat, lon)=>{
+    fetch('/ngo/api/update_status', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({food_id:food_id, status:action, latitude:lat, longitude:lon})
+    }).then(r=>r.json()).then(res=>{
+      if(res.ok){ alert('Updated'); loadFoods(); if(selectedId===food_id) selectFood(food_id); } else alert('Update failed: '+JSON.stringify(res));
+    }).catch(err=>{alert('Update error');console.error(err)});
+  };
+  if (navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(pos=>doPost(pos.coords.latitude,pos.coords.longitude),()=>doPost(null,null),{timeout:10000});
+  } else doPost(null,null);
+};
+
+loadFoods();
+setInterval(loadFoods,20000);
+</script>
+{% endblock %}

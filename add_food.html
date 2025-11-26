@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>Add Food</h3>
+<form method="POST" id="addForm">
+  <label>Item</label><br>
+  <input name="item" required><br>
+  <label>Quantity</label><br>
+  <input name="quantity" required><br>
+  <label>Address (optional)</label><br>
+  <input id="addressInput" name="address"><br>
+
+  <input type="hidden" id="latitude" name="latitude">
+  <input type="hidden" id="longitude" name="longitude">
+
+  <button type="button" id="btnLocation">Use my current location</button>
+  <button type="button" id="btnGeocode">Geocode address</button>
+  <br><br>
+  <button type="submit">Add Food</button>
+</form>
+
+<p id="status"></p>
+
+<script>
+const status = document.getElementById('status');
+const latInput = document.getElementById('latitude');
+const lonInput = document.getElementById('longitude');
+const addrInput = document.getElementById('addressInput');
+
+document.getElementById('btnLocation').addEventListener('click', () => {
+  if (!navigator.geolocation) { status.textContent = 'Geolocation not supported'; return; }
+  status.textContent = 'Getting location...';
+  navigator.geolocation.getCurrentPosition(pos => {
+    latInput.value = pos.coords.latitude;
+    lonInput.value = pos.coords.longitude;
+    status.textContent = `Captured: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+    // reverse geocode (optional)
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`)
+      .then(r => r.json()).then(d => { if (d.display_name) addrInput.value = d.display_name; }).catch(()=>{});
+  }, err => {
+    status.textContent = 'Could not get location: ' + (err.message || err);
+  }, {timeout:10000});
+});
+
+document.getElementById('btnGeocode').addEventListener('click', () => {
+  const q = addrInput.value.trim();
+  if (!q) { status.textContent = 'Enter address to geocode'; return; }
+  status.textContent = 'Geocoding...';
+  fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`)
+    .then(r => r.json()).then(res => {
+      if (res && res.length>0) {
+        latInput.value = res[0].lat;
+        lonInput.value = res[0].lon;
+        status.textContent = 'Address located';
+      } else { status.textContent = 'Address not found'; }
+    }).catch(()=> { status.textContent = 'Geocoding failed'; });
+});
+</script>
+{% endblock %}
+

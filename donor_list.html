@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h3>My Foods</h3>
+<p><a href="{{ url_for('donor.donor_home') }}">Back</a> | <a href="{{ url_for('auth.logout') }}">Logout</a></p>
+<ul>
+  {% for f in foods %}
+    <li>ID {{ f.id }} — {{ f.item }} ({{ f.quantity }}) — Status: {{ f.status }} — Safety: {{ f.safety_check }}</li>
+  {% else %}
+    <li>No items yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

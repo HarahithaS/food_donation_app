@@ -1,0 +1,5 @@
+body { font-family: Arial, sans-serif; background:#f5f7fb; margin:0; padding:0; }
+.container { max-width:1000px; margin:24px auto; background:white; padding:16px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.06); }
+input, select, button { padding:8px; margin:6px 0; }
+.flash { background:#fffbdd; border:1px solid #ffe58f; padding:8px; margin-bottom:8px; border-radius:6px; }
+
